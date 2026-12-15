@@ -122,7 +122,11 @@ const fd = openSync('/output/' + outputName, 'w');
 const lines: string[] = [header.join(',')];
 function flush(): void {
   if (lines.length > 0) {
-    writeSync(fd, lines.join('\n') + '\n');
+    // writeSync may accept fewer bytes than given; loop until the whole
+    // chunk is on disk so a short write can never truncate the table.
+    const buf = Buffer.from(lines.join('\n') + '\n', 'utf8');
+    let off = 0;
+    while (off < buf.length) off += writeSync(fd, buf, off, buf.length - off);
     lines.length = 0;
   }
 }
